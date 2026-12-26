@@ -20,7 +20,7 @@ const eur=n=>num(n)+' €',day=s=>s?s.split('-').reverse().join('/'):'senza data
 const plus=s=>{if(!s)return'';const d=new Date(s+'T12:00Z');d.setUTCDate(d.getUTCDate()+18);return d.toISOString().slice(0,10)};
 const T=[
 ['vendite','Vendite','🛒',[['data','Data consegna','date',1],['cliente','Cliente','text',1],['panetti','Panetti venduti','number',1],['kg','Kg venduti','number',1],['incasso','Incasso (€)','number',1]],r=>[r.cliente,`${day(r.data)}, ${num(r.panetti)} panetti, ${num(r.kg)} kg`,eur(r.incasso)]],
-['prenotazioni','Prenotazioni','📅',[['data','Consegna prevista','date',1],['cliente','Cliente','text',1],['indirizzo','Indirizzo','text',0],['kg','Kg prenotati','number',1]],(r,all)=>[r.cliente,`${day(r.data)} ${r.indirizzo||''} (giorno: ${num(all.filter(x=>x.data===r.data).reduce((s,x)=>s+(+x.kg||0),0))} kg)`,num(r.kg)+' kg']],
+['prenotazioni','Prenotazioni','',[['data','Consegna prevista','date',1],['cliente','Cliente','text',1],['indirizzo','Indirizzo','text',0],['kg','Kg prenotati','number',1]],(r,all)=>[r.cliente,`${day(r.data)} ${r.indirizzo||''} (giorno: ${num(all.filter(x=>x.data===r.data).reduce((s,x)=>s+(+x.kg||0),0))} kg)`,num(r.kg)+' kg']],
 ['pompe','Pompe','💧',[['data','Messa in acqua','date',1],['cassette','N° cassette','number',1]],r=>['Messa in acqua '+day(r.data),`Fine ciclo ${day(plus(r.data))}, ${num(r.cassette)} cassette`,num(r.cassette*4)+' kg']],
 ['contabilita','Contabilità','💶'],
 ['regalati','Regalati','🎁',[['cliente','Nome','text',1],['piante','Piante','number',1],['kg','Kg','number',1]],r=>[r.cliente,num(r.piante)+' piante',num(r.kg)+' kg']]];
@@ -35,10 +35,43 @@ function exportJson(){
  const a=el('a');a.href=url;a.download='dati-radicchio.json';a.click();
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+const COLORI={Orto:'#2f6b3f',Radicchio:'#7b2350',Vigna:'#4b3f8f',Grano:'#8a6512',Terra:'#8b4a2b'};
+let me={},chiave='',user=null;
+function tema(){
+ const p=COLORI[me.tema]||COLORI.Orto;
+ document.documentElement.style.setProperty('--p',p);
+ document.documentElement.toggleAttribute('data-scuro',!!me.scuro);
+ document.querySelector('[name=theme-color]').content=p;
+}
+function salva(o){Object.assign(me,o);tema();try{localStorage.setItem(chiave,JSON.stringify(me))}catch{setMsg('Spazio pieno: impostazione non salvata.')}}
+function impostazioni(){
+ const d=$('set');d.textContent='';
+ const btn=(t,fn)=>{const b=el('button',t);b.type='button';b.onclick=fn;d.append(b);return b};
+ const campo=(t,type)=>{const l=el('label',t),i=el('input');i.type=type;l.append(i);d.append(l);return i};
+ const img=el('img');img.alt='Foto profilo';img.src=me.foto||'icon-192.png';d.append(img);
+ const file=campo('Cambia foto','file');file.accept='image/*';
+ file.onchange=async()=>{const m=await createImageBitmap(file.files[0]),s=Math.min(m.width,m.height),c=el('canvas');c.width=c.height=160;c.getContext('2d').drawImage(m,(m.width-s)/2,(m.height-s)/2,s,s,0,0,160,160);salva({foto:c.toDataURL('image/jpeg',.8)});img.src=me.foto};
+ const nome=campo('Il tuo nome','text');nome.value=me.nome||'';nome.oninput=()=>salva({nome:nome.value.trim()});
+ d.append(el('p',user.email));
+ btn(me.scuro?'☀️ Modalità chiara':'🌙 Modalità scura',()=>{salva({scuro:!me.scuro});impostazioni()});
+ d.append(el('p','Colore'));
+ for(const [n,c] of Object.entries(COLORI)){const b=btn((me.tema===n?'✓ ':'')+n,()=>{salva({tema:n});impostazioni()});b.style.background=c}
+ d.append(el('br'));
+ btn('Esci dall’account',()=>{d.close();Au.signOut(auth)});
+ btn('Chiudi',()=>d.close());
+ if(!d.open)d.showModal();
+}
+$('gear').onclick=impostazioni;
+function saluta(){
+ const s=$('ciao');s.classList.remove('via');s.querySelector('h2').textContent='Ciao'+(me.nome?' '+me.nome:'');s.hidden=false;
+ s.onclick=()=>{s.classList.add('via');setTimeout(()=>s.hidden=true,600)};
+}
 function draw(){
  const [key,name,,fields,row]=T[tab];$('title').textContent='Radicchio: '+name;$('list').textContent='';$('add').hidden=!fields;
  if(errMsg)$('msg').textContent=errMsg;
  [...$('nav').children].forEach((b,i)=>b.setAttribute('aria-current',i===tab));
+ const oggi=new Date(),cal=el('span'),ic=$('nav').children[1]?.firstChild;cal.className='cal';
+ cal.append(el('b',oggi.toLocaleDateString('it-IT',{month:'short'}).toUpperCase()),String(oggi.getDate()));ic?.replaceChildren(cal);
  if(fields){[...data[key]].sort((a,b)=>(b.data||'').localeCompare(a.data||'')).forEach(r=>item(...row(r,data[key]),()=>open(r)));if(!data[key].length)$('list').append(el('p','Ancora niente. Tocca Aggiungi.'));return}
  const sum=(k,f)=>data[k].reduce((s,x)=>s+(+x[f]||0),0);
  const p=sum('vendite','panetti'),kg=sum('vendite','kg'),tot=sum('vendite','incasso'),utile=Math.max(0,tot-spese);
@@ -92,7 +125,7 @@ $('del').onclick=async()=>{
  try{await F.deleteDoc(F.doc(db,T[tab][0],cur.id));errMsg='';$('dlg').close()}catch{fail()}
 };
 $('add').onclick=()=>open({});
-T.forEach(([,n,icon],i)=>{const b=el('button');b.append(el('i',icon),n);b.onclick=()=>{tab=i;draw()};$('nav').append(b)});
+T.forEach(([,n,icon],i)=>{const b=el('button');b.append(el('i',icon),n);b.onclick=()=>{const f=()=>{tab=i;draw();scrollTo({top:0,behavior:'instant'})};document.startViewTransition?document.startViewTransition(f):f()};$('nav').append(b)});
 $('login').onsubmit=async e=>{
  e.preventDefault();
  try{await Au.signInWithEmailAndPassword(auth,$('em').value,$('pw').value);setMsg('')}
@@ -100,8 +133,13 @@ $('login').onsubmit=async e=>{
 };
 Au.onAuthStateChanged(auth,u=>{
  subs.forEach(s=>s());subs=[];$('login').hidden=!!u;$('nav').hidden=!u;$('add').hidden=true;$('list').textContent='';setMsg('');
+ user=u;$('gear').hidden=!u;me={};
+ if(u){chiave='profilo-'+u.uid;try{me=JSON.parse(localStorage.getItem(chiave))||{}}catch{}}
+ tema();
  if(!u)return;
+ saluta();
  for(const k in data)subs.push(F.onSnapshot(F.collection(db,k),s=>{data[k]=s.docs.map(d=>({...d.data(),id:d.id}));draw()},fail));
  subs.push(F.onSnapshot(F.doc(db,'impostazioni','spese'),d=>{if(d.exists()&&typeof d.data().spese==='number')spese=d.data().spese;draw()},fail));
  draw();
 });
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&user)draw()});

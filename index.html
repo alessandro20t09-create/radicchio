@@ -1,27 +1,44 @@
 <!doctype html><html lang="it"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Radicchio</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#2f6b3f">
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;800&family=Caveat:wght@700&display=swap" rel="stylesheet">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f7f5f6;color:#221a1e;font:16px/1.4 Nunito,sans-serif;padding-bottom:150px}
-header{position:sticky;top:0;padding:calc(16px + env(safe-area-inset-top)) 16px 16px;background:linear-gradient(135deg,#2f6b3f,#1d0f18);color:#fff;font-size:1.4rem;font-weight:800}
+:root{--p:#2f6b3f;--bg:#f7f5f6;--card:#fff;--tx:#221a1e}
+[data-scuro]{--bg:#121014;--card:#201c23;--tx:#f3eef2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 Nunito,sans-serif;padding-bottom:150px}
+header{position:sticky;top:0;padding:calc(16px + env(safe-area-inset-top)) 16px 16px;background:linear-gradient(135deg,var(--p),#1d0f18);color:#fff;font-size:1.4rem;font-weight:800}
 main{max-width:640px;margin:auto;padding:12px}
-.item,form{background:#fff;border-radius:20px;box-shadow:0 3px 10px #0002}
+.item,form{background:var(--card);border-radius:20px;box-shadow:0 3px 10px #0002}
 .item{display:flex;justify-content:space-between;gap:8px;padding:8px 14px;margin-bottom:6px;cursor:pointer}
-.item small{display:block;opacity:.75}.item span{color:#2f6b3f;font-weight:800;white-space:nowrap}
+.item small{display:block;opacity:.75}.item span{color:var(--p);font-weight:800;white-space:nowrap}
 input,button{font:inherit;border-radius:20px;padding:10px 14px}input{width:100%;border:1px solid #bbb}
-button{border:0;background:#2f6b3f;color:#fff;font-weight:800}
+button{border:0;background:var(--p);color:#fff;font-weight:800}
 label{display:block;margin-bottom:8px}form{padding:16px}
 dialog{border:0;padding:0;border-radius:20px;width:min(92vw,400px)}
 .row{display:flex;gap:8px;margin-top:8px}
 #add{position:fixed;right:14px;bottom:calc(80px + env(safe-area-inset-bottom))}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;padding:6px 2px calc(6px + env(safe-area-inset-bottom))}
-nav button{flex:1;background:none;color:#221a1e;font-size:.65rem;padding:6px 0}nav button[aria-current=true]{background:#2f6b3f;color:#fff}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding:6px 2px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;color:var(--tx);font-size:.65rem;padding:6px 0}nav button[aria-current=true]{background:var(--p);color:#fff}
 nav i{display:block;font-style:normal;font-size:1.3rem}[hidden]{display:none!important}
+html{scroll-behavior:smooth}body{overscroll-behavior-y:none;transition:background .3s,color .3s}
+header{display:flex;align-items:center;gap:10px;z-index:2}header button{background:#fff2;padding:4px 10px}
+input{background:var(--card);color:var(--tx)}dialog{background:var(--card);color:var(--tx);max-height:88dvh;overscroll-behavior:contain}
+dialog form{box-shadow:none}
+button,.item{transition:transform .15s}button:active,.item:active{transform:scale(.96)}
+dialog[open]{animation:su .3s cubic-bezier(.2,.8,.2,1)}dialog::backdrop{background:#0007}
+@keyframes su{from{transform:translateY(40px);opacity:0}}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.22s}
+.cal{display:inline-block;width:26px;border-radius:6px;overflow:hidden;background:#fff;color:#222;font-size:12px;line-height:1;font-weight:800;border:1px solid #0002;vertical-align:top}
+.cal b{display:block;background:#d63a35;color:#fff;font-size:8px;padding:1px}
+#ciao{position:fixed;inset:0;z-index:5;display:grid;place-content:center;text-align:center;padding:20px;background:var(--p);color:#fff;transition:transform .6s cubic-bezier(.7,0,.2,1)}
+#ciao h2{font:700 72px/1 Caveat,cursive;margin:0;animation:su 1s both;overflow-wrap:anywhere}#ciao.via{transform:translateY(-100%)}
+#set{padding:18px;text-align:center}#set button{margin:6px 3px}#set img{width:96px;height:96px;border-radius:50%;object-fit:cover;display:block;margin:auto}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
-<header id="title">Radicchio</header>
+<header><button id="gear" aria-label="Impostazioni" hidden>⚙️</button><span id="title">Radicchio</span></header>
 <main><form id="login" hidden><label>Email<input id="em" type="email" required></label><label>Password<input id="pw" type="password" required></label><button>Entra</button></form>
 <p id="msg" role="status">Caricamento…</p><div id="list"></div></main>
 <button id="add" hidden>+ Aggiungi</button><nav id="nav" hidden></nav>
 <dialog id="dlg"><form id="edit"><div id="fields"></div><div class="row"><button>Salva</button><button type="button" id="no">Annulla</button><button type="button" id="del">Elimina</button></div></form></dialog>
+<dialog id="set"></dialog><div id="ciao" hidden><h2></h2><p>Tocca per entrare</p></div>
 <script type="module" src="app.js"></script></body></html>
