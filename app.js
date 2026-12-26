@@ -17,7 +17,7 @@ const T=[
 ['contabilita','Contabilità','💶'],
 ['regalati','Regalati','🎁',[['cliente','Nome'],['piante','Piante','number'],['kg','Kg','number']],r=>[r.cliente,num(r.piante)+' piante',num(r.kg)+' kg']]];
 const data={vendite:[],prenotazioni:[],pompe:[],regalati:[]};
-let tab=0,spese=140,cur=null,subs=[];
+let picked,tab=0,spese=140,cur=null,subs=[];
 function item(a,b,c,fn){const d=el('div');d.className='item';const t=el('div',a);t.append(el('small',b));d.append(t,el('span',c));d.onclick=fn||null;$('list').append(d)}
 function draw(){
  const [key,name,,fields,row]=T[tab];$('title').textContent='Radicchio: '+name;$('list').textContent='';$('add').hidden=!fields;
@@ -29,7 +29,18 @@ function draw(){
  item('Spese totali da rientrare','Tocca per cambiare',eur(spese),()=>open({id:'spese',spese}));
  [['Spesa per socio',eur(spese/2)],['Ancora da recuperare',eur(Math.max(0,spese-tot))],['Spese rientrate?',tot>=spese?'SÌ':'NO'],['Utile netto',eur(utile)],['Quota Socio 1',eur(utile/2)],['Quota Socio 2',eur(utile/2)],['Media per panetto',eur(p?tot/p:0)],['Media per kg',eur(kg?tot/kg:0)],['Kg prenotati',num(sum('prenotazioni','kg'))],['Kg regalati',num(sum('regalati','kg'))]].forEach(([a,c])=>item(a,'',c));
  const i=el('input');i.type='file';i.accept='.json';const l=el('label','Importa i dati dal file dati-radicchio.json');l.append(i);$('list').append(l);
- i.onchange=async()=>{try{const j=JSON.parse(await i.files[0].text()),b=F.writeBatch(db);for(const k in data)(j[k]||[]).forEach(({id,...r})=>b.set(F.doc(db,k,id),r));b.commit().catch(fail);$('msg').textContent='Dati importati.'}catch{$('msg').textContent='File non valido.'}};
+ i.onchange=()=>{picked=i.files[0];go.textContent='Carica dati: '+picked.name};
+ const go=el('button',picked?'Carica dati: '+picked.name:'Carica dati');go.type='button';$('list').append(go);
+ go.onclick=async()=>{
+  const file=picked;if(!file){alert('Prima scegli il file dati-radicchio.json');return}
+  let j;try{j=JSON.parse(await file.text())}catch{alert('File non valido: '+file.name);return}
+  const b=F.writeBatch(db);let n=0;
+  for(const k in data)(j[k]||[]).forEach(({id,...r})=>{b.set(id?F.doc(db,k,id):F.doc(F.collection(db,k)),r);n++});
+  if(!n){alert('Nel file '+file.name+' non ci sono dati.');return}
+  go.disabled=true;go.textContent='Carico...';
+  try{await b.commit();alert('Caricate '+n+' righe.')}catch(e){alert('Errore: '+e.code+' '+e.message)}
+  draw();
+ };
 }
 function open(r){
  cur=r;const f=r.id==='spese'?[['spese','Spese (€)','number']]:T[tab][3];$('fields').textContent='';$('del').hidden=!r.id||r.id==='spese';$('del').textContent='Elimina';
